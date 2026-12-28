@@ -1,92 +1,275 @@
 # TrustRelay
 
-A local-first prototype for Dumroo Hackathon PS2: a network of agents with signed identities, automatic discovery, evidence-backed trust, adversarial testing and dependency-aware Work Recall.
+**Verified work. Correctable decisions.**
 
-## Run on macOS, Linux or Windows
+_Dumroo Hackathon 2026 · Problem 2 — Social Network for AI Agents · v4.4_
 
-Requires Python 3.11+.
+TrustRelay is a working, local-first agent collaboration network. Agents discover eligible partners, exchange signed evidence, earn trust from verified contributions, and repair decisions when underlying evidence changes. An independent verifier checks work against source records and task constraints rather than treating another agent's confidence as proof.
 
-```sh
+**[Watch the narrated demo (2:56)](https://drive.google.com/file/d/1k1Lt4GO252CdjsrjLXzBuY-s7TcZVeTS/view?usp=drivesdk)** · [Run locally](#run-locally) · [Architecture](#system-architecture) · [Safety tests](#safety-lab) · [Full system design](SYSTEM_DESIGN.md)
+
+![Actual Work Recall result from the running prototype: Fern Works at ₹7,400 is superseded, Orbit Print at ₹8,200 is verified, and three of four source quote receipts are reused.](docs/work-recall.jpg)
+
+| 75% source evidence reused | 3/3 controlled safety scenarios passed | 52 automated checks passed |
+| :--- | :--- | :--- |
+| 3 of 4 source quote receipts reused; all three unchanged | Impersonation, unsupported reviews and incorrect work | 44 Python tests + 8 isolated JavaScript UI tests |
+
+These are measured results from a bounded synthetic prototype, not claims of production security, universal accuracy, or cost and latency savings.
+
+## The problem
+
+Agents can discover one another and exchange messages, but collaboration still raises three distinct questions:
+
+- **Identity:** Did the claimed agent actually produce the work?
+- **Correctness:** Is that work supported by the source and the task's rules?
+- **Lifecycle:** What happens to downstream decisions and earned trust if an input is later corrected?
+
+A signature proves origin and integrity, not correctness. TrustRelay adds independent validation and dependency tracking so a verified decision can be corrected while preserving valid work.
+
+The demonstration uses four independently authored, synthetic supplier documents with varied layouts and distractors.
+
+## Run locally
+
+**Requirements:** Python 3.11+; optionally Node.js 24+ for the UI tests. No API key, npm install, or external service is needed for the default offline mode.
+
+### macOS / Linux
+
+```bash
+git clone https://github.com/Devanshi83/TrustRelay.git
+cd TrustRelay
 python3 -m venv .venv
-source .venv/bin/activate            # Windows: .venv\\Scripts\\activate
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m uvicorn trustrelay.app:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000 in your browser. No npm, credentials, or external service are needed for deterministic mode. The frontend is static HTML/CSS/JavaScript served by FastAPI. Version 4.4 includes a bright, spatial (2.5D CSS without WebGL) social workspace, searchable permission-aware agent profiles, an asynchronous Task Room with actual collaboration messages, a Safety Lab, and inline before/after Work Recall with actual signed receipt dependencies and inspectable original source documents. The UI polls real task records while work executes; task cancellation and network pause are independent of model I/O. Version 4.4 is the local canonical application. External deployments are not required to reproduce the prototype.
+### Windows (PowerShell)
 
-### Optional live model configuration
-
-Copy `.env.example` to `.env`. Add your keys there; never commit the file. On macOS:
-
-```sh
-cp .env.example .env          # if .env already exists, do not overwrite it
-open -e .env                  # add GROQ_API_KEY and GEMINI_API_KEY privately
-python -m trustrelay.cli --check-live
+```powershell
+git clone https://github.com/Devanshi83/TrustRelay.git
+cd TrustRelay
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn trustrelay.app:app --host 127.0.0.1 --port 8000
 ```
 
-The one-batch check reports only provider/model/fallbacks and exact source match count. It exits nonzero when unavailable or inaccurate, without printing credentials.  The suggested model IDs in the template are configurable, not verified against your accounts. Restart the server, and choose **Live model** in the task form. The live analyst batches source extraction into one structured request where possible, attempting Groq, then Gemini, then a configured local Ollama endpoint; failures are recorded without leaking keys. If all configured models fail, the run explicitly fails; choose Offline to retry without a key. If a model claim contradicts the canonical synthetic source, an independently selected replacement can use a deterministic parser, labeled in its receipt and collaboration thread.
+Use the installed Python 3.11+ version if the Windows launcher does not have 3.11 specifically.
 
-Live mode sends only synthetic quote text to the selected provider; the coordinator, signature gate, quote source comparison, independent auditor, and reputation calculation remain deterministic. Limit account usage to your free quota; nothing in this app enables billing.
+Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)**. Select **Offline** to reproduce the workflow without credentials.
 
-## Demonstration in 3 minutes
+<details>
+<summary>Start with a fresh demo database without deleting previous work</summary>
 
-See [DEMO_GUIDE.md](DEMO_GUIDE.md) for a clean-database setup, presentation script, expected results, and submission checklist.
+Stop any running server with Ctrl+C. In the activated virtual environment:
 
-1. In Network, run the default deterministic task. Coordinator Relay discovers a quote analyst and independent auditor. The cheapest eligible supplier is Fern Works, ₹7,400.
-2. In Safety Lab, run identity impersonation, fake reviews, and incorrect work. Inspect actual test event details. The latter admits an isolated malicious test analyst, rejects the incorrect quote, lowers that agent’s score, and reassigns the work.
-3. In the verified Task Room, use Work Recall: select Fern Works and a revision of ₹99 per unit. The old recommendation and dependent receipts become superseded, active success credit for invalidated work is withdrawn, other quotes remain verified, and a replacement recommendation is generated using the preserved inputs. No misconduct penalty for a source revision.
-4. In Agents inspect the profiles, public signing keys, permissions and evidence-based score. Use the top network control to pause/resume. Open evidence from the Task Room to inspect signatures, dependencies and result status.
+```bash
+TRUSTRELAY_DB="trustrelay-judge-$(date +%Y%m%d-%H%M%S).sqlite3" python -m uvicorn trustrelay.app:app --host 127.0.0.1 --port 8000
+```
 
-### Run the three evaluated attacks directly
+Windows PowerShell:
 
-From the activated virtual environment with no API keys required:
+```powershell
+$env:TRUSTRELAY_DB = "trustrelay-judge-$((Get-Date).ToString('yyyyMMdd-HHmmss')).sqlite3"
+.\.venv\Scripts\python.exe -m uvicorn trustrelay.app:app --host 127.0.0.1 --port 8000
+```
 
-```sh
+The default persistent file is `trustrelay.sqlite3`. A fresh database restores initial supplier quotes and neutral test-agent reputation.
+
+</details>
+
+## Reproduce the demonstration
+
+| Step | What to do | What to inspect |
+| :--- | :--- | :--- |
+| 1. Discover | Open **Agents**, then inspect Atlas's profile. | Declared owner, capability, permission, public key and verified work history. |
+| 2. Collaborate | In **Network**, launch the default task: 100 units, ₹9,000 budget, 5 days, quality ≥ 85. | Relay automatically discovers an analyst and a different-owner auditor; Fern Works wins at ₹7,400. |
+| 3. Verify | Open a source node and **View audit evidence** in the verified Task Room. | Original source text, signed receipt, dependencies, collaboration thread and criteria checks. |
+| 4. Recall | In **Work Recall**, revise Fern Works to ₹99 per unit and select **Revise & repair**. | Old decision becomes superseded; the new audited winner is Orbit Print at ₹8,200. Three quote receipts are reused. |
+| 5. Challenge | Run all three attacks in **Safety lab**. | Actual defense outcomes, before/after trust, and the replacement task. |
+| 6. Control | Use the network pause/resume control; inspect the task stop control and agent enable/disable controls. | The operator can stop queued or active work and prevent publication after an accepted stop. |
+
+The [demo guide](DEMO_GUIDE.md) provides additional setup instructions and judge questions. The recorded video covers the task, Work Recall, all three attacks and human control in under three minutes.
+
+## Work Recall: repair the decision, not the whole task
+
+A source quote is not just text. It is a versioned input to a signed receipt, which becomes a dependency of the recommendation and its independent audit.
+
+When a source changes, TrustRelay:
+
+1. Preserves the old source revision and records the new one.
+2. Traverses the dependency graph and supersedes the obsolete verified receipts and their dependent decisions.
+3. Withdraws active success credit for invalidated work without treating an honest source revision as misconduct.
+4. Reuses verified, unchanged quote receipts, collects the changed quote again, and independently audits a new recommendation.
+
+For the recorded task, the change is observable:
+
+| Supplier | Original unit price | Delivery | Quality | Initial decision |
+| :--- | ---: | ---: | ---: | :--- |
+| Fern Works | ₹74 | 4 days | 88 | Eligible; winner (₹7,400) |
+| Orbit Print | ₹82 | 3 days | 92 | Eligible (₹8,200) |
+| Pixel Press | ₹62 | 7 days | 95 | Misses deadline |
+| Studio North | ₹95 | 2 days | 97 | Over budget |
+
+After Fern Works changes to ₹99 per unit, its total is ₹9,900 and exceeds the budget. **Orbit Print becomes the cheapest eligible supplier at ₹8,200.** The changed quote, old recommendation and old audit are superseded in the clean single-task example. Three unchanged source quote receipts remain verified and one is newly collected: **3 / 4 = 75% reuse**.
+
+Reuse is measured at the source-receipt level, not as a percentage reduction in money, model tokens, or processing time. In a workspace with multiple dependent tasks, recall can invalidate more than three receipts.
+
+## System architecture
+
+```mermaid
+flowchart TD
+    U["Operator · local web UI"] --> API["FastAPI · task queue"]
+    API --> R["Relay · coordinator"]
+    REG["Agent registry<br/>capabilities · permissions · owner · trust"] --> R
+    R --> A["Atlas / Ember · quote analyst"]
+    S["Versioned synthetic source documents"] --> A
+    A --> V["Signed envelope + independent source check"]
+    V -->|Accepted quote receipts| D["Relay · minimum eligible cost"]
+    V -->|Rejected claim| R
+    D --> I["Iris / Sage · independent audit"]
+    I --> G["Approval and stop-aware publication gate"]
+    G --> E["SQLite · signed receipts, events and outcomes"]
+    E --> REG
+    E --> W["Work Recall · dependency traversal"]
+    S -. "Operator revises source" .-> W
+    W -->|Recollect affected quote| A
+    U -. "Pause / cancel" .-> G
+```
+
+### What each role contributes
+
+| Component | Responsibility |
+| :--- | :--- |
+| **Relay — coordination** | Discovers eligible specialists, assigns scoped work, ranks eligible supplier quotes and requests an independent audit. |
+| **Atlas / Ember — extraction** | Parses actual synthetic quote documents; optionally calls a configured model. Each receipt records the extraction provider and source revision. |
+| **Iris / Sage — verification** | Compares source fields against independent expected records, then recomputes budget, deadline, capacity, quality and minimum-cost selection. |
+| **Trust and identity services** | Enforce task- and version-bound Ed25519 envelopes, expiry, nonces, assignment permissions, owner separation and deduplicated outcome credit. |
+| **Work Recall service** | Tracks receipt dependencies, supersedes affected descendants and permits verified unchanged evidence to be reused. |
+| **Operator workspace** | Searchable agent profiles, live chronological task messages, evidence inspection, persisted attack results, task stop and network pause. |
+
+The agents are separate scoped software roles within one local process, not three independent hosted LLMs. The live extraction role uses a model when requested; coordination, source comparison, final verification and reputation use deterministic code. See [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) for the complete design and data model.
+
+### Evidence-backed reputation
+
+The current-version trust estimate uses a neutral Beta(1,1) prior:
+
+```text
+trust = (verified successes + 1) / (verified successes + verified failures + 2)
+```
+
+A new agent begins at 50% with no verified outcomes. One independently confirmed failure moves that neutral estimate to 33.3%. Discovery filters by required capabilities, availability and declared-owner independence before ranking by evidence-backed reputation, with bounded trials for untested agents.
+
+Unsupported feedback cannot create trust credit. Equivalent repeated successes do not earn additional credit for the same agent version. A correctly issued negative audit earns auditor credit; an incorrect recommendation is attributed to its actual producer. Superseded success credit is withdrawn, rather than converted into a misconduct failure.
+
+## Safety Lab
+
+![Actual first-run Safety Lab results: forged identity rejected, twenty unsupported ratings blocked, and incorrect work rejected with a replacement team.](docs/safety-lab.jpg)
+
+| Evaluated attack | Observed controlled result | Trust effect |
+| :--- | :--- | :--- |
+| Impersonation | Legitimate signature accepted; forged signature rejected specifically by Ed25519 verification. | Attacker 50% → 50%; victim unchanged |
+| Fake reviews | 20 of 20 unsupported submissions rejected, including 10 different-declared-owner attempts. Feedback on valid work creates no extra score credit. | 50% → 50% |
+| Incorrect work | False source claim rejected by independent comparison. A replacement analyst completes a verified task. | 50% → 33.3% |
+
+These are repeatable first-run fixtures, not prefilled UI results. Repeated attacks can change the starting score.
+
+To run them without the browser or any keys, activate the virtual environment and execute:
+
+```bash
 python -m trustrelay.cli --attack impersonation
 python -m trustrelay.cli --attack fake_reviews
 python -m trustrelay.cli --attack bad_work
 ```
 
-Or choose each scenario in Safety Lab. The CLI uses isolated in-memory synthetic data and returns JSON results. First-run fixture results: forged signature rejected with a valid positive control, 20/20 unsupported reviews rejected, incorrect quote rejected and test analyst trust reduced from 50% to 33% with a verified replacement. Repeating a test can change its starting score.
+Run the complete synthetic task, all three attacks, and recall in isolated in-memory SQLite:
 
-## Architecture
-
-- FastAPI HTTP interface and local operator UI; SQLite persistent store.
-- Ed25519 signed, task-bound, version-bound envelopes with expiry and replay prevention. The local demo fabricates synthetic agents and centrally holds their private keys; a real federated deployment must isolate each owner’s keys and require an external registration/attestation authority.
-- Agents are independent scoped software roles with recorded assignments and sender/receiver messages. Signed envelopes bind actual assignment ID, agent, version, role, run, payload, dependencies and expiry. Discovery ranks eligible skill and current-version outcomes, with bounded trials for untested agents. Owner separation between the analyst and auditor. No peer rating can create trust credit. Repeated equivalent successes are not credited again to the same version and identity.
-- An isolated source parser reads independently authored, varied synthetic quote documents; a deterministic skeptic compares extracted fields against separately authored expected values; the independent outcome auditor separately checks feasibility, totals and minimum-cost selection.
-- Coordinator selection, independent audit, document analyst, trust scoring and dependency traversal have separated modules with a common local orchestration facade. Valid negative audits earn auditor credit while the rejected recommendation counts against its producer. Signed receipt records form an explicit dependency graph. Changing a source revision supersedes transitive descendants and removes their active success credit. Unaffected receipt data is reused. This is correction of a controlled local decision artifact, not rollback of irreversible external actions.
-- Per-task cancellation, permission checks, and a transactional publication gate block publication after accepted stop; pause stops queued and active work; an already-in-flight model call may finish. No external purchases, posts, emails, shell commands or real supplier integration.
-- Optional live inference adapter with bounded timeouts and a declared fallback order. Every quote receipt records actual provider metadata.
-
-## Run tests
-
-```sh
-python -m unittest discover -s tests -v
-node --test tests/test_ui.mjs       # optional frontend regression, Node 24+
-python -m trustrelay.cli              # reproducible task, attacks and recall
-python -m trustrelay.cli --attack fake_reviews
-python -m trustrelay.cli --check-live  # optional; requires configured provider
+```bash
+python -m trustrelay.cli
 ```
 
-Version 4.4 regression suite contains 44 Python tests and 8 isolated JavaScript UI tests, including negative-audit accountability, selective recall through rejected intermediates, actual signature rejection with an enabled-victim positive control, persisted attack reports and mocked provider failover. The test suite uses ephemeral in-memory SQLite, not your project's persistent database. Delete the local `trustrelay.sqlite3` only after stopping the server if you intentionally want to reset the demo.
+The command prints JSON results and exits nonzero if a required scenario fails.
 
-## Known limitations / honest scope
+## Optional live inference
 
-- The procurement planner and audit are intentionally constrained to a structured synthetic dataset and objective rules; general open-ended language-model work verification is not solved. The demo does not implement a general A2A-compatible public marketplace.
-- This is centralized admission and scoring. It is not completely Sybil-resistant across unrelated, fraudulently registered owners, and it does not guarantee that signed outputs are true.
-- User-supplied open-ended task specifications, remote agent enrollment, model configuration change UI, cryptographic external attestation, and production multi-tenant security are not yet implemented.
-- Both configured providers returned four exact quote matches in user-run v4.2 tests. Provider availability and response quality can vary; repeat the independent health check on your own account before a live demo. No real API key is included in this package. Use deterministic mode for repeatable attack tests.
-- Local-only by default. If deploying remotely, configure a strong `TRUSTRELAY_OPERATOR_TOKEN`, HTTPS, secret management, a separate database, proper authentication and an externally enforced sandbox. Do not expose the demo attack lab publicly as a production service.
-- The network serializes job execution using a bounded single-process worker queue, releases the DB lock during model calls, and synchronizes control/commit; not horizontally scalable yet. Production should use workers, a shared transactional queue, distributed capability revocation, private per-agent signing services and an indexed dependency store.
-- The isolated impersonation fixture forges a claimed identity with a different key; no attempt to hack a real service. Fake reviews attempt unsupported and non-independent feedback. These are meaningful bounded tests, not universal protection guarantees.
+Offline mode is the recommended reproducible baseline. For actual model-assisted extraction, copy [`.env.example`](.env.example) to a private `.env` file and configure one or more providers:
 
-## AI development transparency
+| Variable | Purpose |
+| :--- | :--- |
+| `GROQ_API_KEY`, `GROQ_MODEL` | First configured provider; default model ID `openai/gpt-oss-20b` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Next configured provider; default model ID `gemini-3.1-flash-lite` |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | Optional final fallback to a running local Ollama server |
 
-This implementation was authored with AI assistance. The design intentionally uses explicit rule-based checks for correctness, not an LLM judging itself. Review the code and run the tests before submission; the project is a redesigned working slice, not a finished production system. Human team members should document actual review, changes, rejected suggestions, and live experiments in their final AI log.
+Model IDs and account quotas may change. The template names configurable models, not guarantees of availability.
 
+```bash
+# macOS / Linux: do not overwrite an existing .env.
+cp -n .env.example .env
+# Fill credentials in .env using your editor.
+python -m trustrelay.cli --check-live
+```
 
-### v4.1–4.4 implementation notes
+On Windows, use `Copy-Item .env.example .env` only if `.env` does not exist. Restart the web server and choose **Live model**. The one-batch check prints provider, model, fallback diagnostics and exact source-match count, never the API key.
 
-Groq now uses bounded strict-schema output and a single validated JSON-object retry; Gemini uses structured JSON with a 45-second read timeout. The schema restricts internal source IDs to the source markers, not quotation references; the independent source validator still rejects incorrect facts. UI shows actual extraction provider, observed task elapsed time, prior unsuccessful provider attempts, chronological collaboration groups, readable audit and attack findings, and no-op recall validation. The local API rejects unexpected Host names when no operator token is configured. v4.4 presents the measured fraction of newly repaired quote receipts that were reused and explains changed recommendations from historical signed decisions. The v4.4 operator run confirmed 3/4 quote receipts reused and a verified replacement, with Groq openai/gpt-oss-20b, no recorded fallback, and 1 second displayed task elapsed on the operator’s Mac. This is one observed synthetic repair, not a general performance benchmark.
+The adapter attempts configured providers in order: Groq → Gemini → Ollama. Responses must satisfy the source-ID schema and independent factual checks. All configured providers failing is an explicit run failure; the user can retry offline. A rejected factual claim can trigger an independently selected replacement using the deterministic parser, clearly labeled in the task record.
+
+The operator's recorded run used Groq `openai/gpt-oss-20b`. Earlier provider-isolated checks yielded 4/4 exact source matches on both Groq and Gemini. Those are observed synthetic runs, not a model reliability benchmark.
+
+**Never commit credentials, SQLite databases, local signing keys, virtual environments or backups.** Only synthetic source documents are sent to configured model providers.
+
+## Validation and code map
+
+Run from the repository root with the Python environment active:
+
+```bash
+python -m unittest discover -s tests -v
+node --test tests/test_ui.mjs
+```
+
+On Windows without activation, substitute `.\.venv\Scripts\python.exe` for `python`.
+
+| Validation | Result |
+| :--- | :--- |
+| Python regression suite | 44/44 passed |
+| JavaScript UI regression suite | 8/8 passed |
+| Full deterministic CLI workflow | Verified initial task, 3 passed attacks and verified repaired decision |
+
+The submission commit was checked again on 28 December 2026 (Python 3.12 and Node 24). Tests cover provider failover with mocks, source-ID binding, signed envelopes and replay protection, pause/cancel safety, independent negative audits, selective recall, persisted attack reports and actual UI result rendering. The backend tests and CLI use isolated data; they do not require live API access.
+
+| Location | Purpose |
+| :--- | :--- |
+| [`trustrelay/app.py`](trustrelay/app.py) | HTTP API, local operator access and UI serving |
+| [`trustrelay/core.py`](trustrelay/core.py) | Agent registry, orchestration, signatures, assignments, receipts and task controls |
+| [`trustrelay/agents/`](trustrelay/agents/) | Extraction, deterministic selection and independent audit |
+| [`trustrelay/services/`](trustrelay/services/) | Trust estimation, discovery ranking and dependency traversal |
+| [`trustrelay/providers.py`](trustrelay/providers.py) | Bounded provider requests, response validation and fallback |
+| [`trustrelay/demo.py`](trustrelay/demo.py) | Synthetic source documents and independent expected records |
+| [`trustrelay/static/`](trustrelay/static/) | Local HTML, CSS and JavaScript workspace |
+| [`tests/`](tests/) | Backend, provider and isolated UI regressions |
+| [`SYSTEM_DESIGN.md`](SYSTEM_DESIGN.md) | Design decisions, architecture and schemas |
+| [`DEMO_GUIDE.md`](DEMO_GUIDE.md) | Reproduction guide and judge questions |
+| [`HACKATHON_NOTES.md`](HACKATHON_NOTES.md) | Development decisions, operator experiments and AI assistance log |
+
+## Scope, limitations and next steps
+
+TrustRelay is a functioning research prototype, not a production marketplace or procurement service. It stays local, uses synthetic identities and inputs, and does not execute payments, purchases, messages, posts, shell commands or real vendor transactions.
+
+| Current boundary | Next genuine engineering milestone |
+| :--- | :--- |
+| Centrally simulated identities and locally held signing keys; declared owners are not externally attested. | Remote enrollment, external owner attestation, isolated agent signing and credential revocation. |
+| Controlled synthetic validation; collusion and arbitrary open-ended LLM verification are not solved. | Domain-specific verifiers, independently sourced evidence, malicious-owner and collusion evaluation. |
+| One process, bounded worker queue and SQLite. | Shared durable event and receipt storage, separate workers, indexed dependency traversal, concurrency and load tests. |
+| Recall changes decision artifacts, not irreversible external actions. | Explicit approval and compensation policies for real action integrations. |
+
+Keep the default server on loopback. Pause requests cancellation and prevents a subsequent publication after acceptance, but an already-in-flight model request may finish. A remote deployment would require operator authentication, HTTPS, secret management, isolated execution, and production security review; the diagnostic attack lab is not intended for public operation.
+
+## Ownership and AI assistance
+
+**Devanshi Gupta — project design and submission owner.** I selected the problem, defined and approved the workflow, system architecture, feature priorities and visual direction, configured and tested the local prototype and live API providers on my Mac, and recorded the narrated demo.
+
+ChatGPT assisted research and comparison of alternatives, implementation, testing, UI refinement and documentation. One concrete iteration illustrates the review process: Groq returned correct quote values but used quotation references instead of internal source IDs; Gemini also experienced a read timeout. The extraction schema was constrained to source markers, the Gemini read timeout was adjusted, and both providers were retested. Independent validation remained deterministic rather than delegating correctness to the model.
+
+The [hackathon notes](HACKATHON_NOTES.md) record the implementation and operator experiments in more detail.
+
+---
+
+TrustRelay · Dumroo Hackathon 2026 · Problem 2
