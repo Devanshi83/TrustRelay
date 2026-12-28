@@ -212,7 +212,7 @@ On Windows, use `Copy-Item .env.example .env` only if `.env` does not exist. Res
 
 The adapter attempts configured providers in order: Groq → Gemini → Ollama. Responses must satisfy the source-ID schema and independent factual checks. All configured providers failing is an explicit run failure; the user can retry offline. A rejected factual claim can trigger an independently selected replacement using the deterministic parser, clearly labeled in the task record.
 
-The operator's recorded run used Groq `openai/gpt-oss-20b`. Earlier provider-isolated checks yielded 4/4 exact source matches on both Groq and Gemini. Those are observed synthetic runs, not a model reliability benchmark.
+My final recorded local run used Groq `openai/gpt-oss-20b`. Earlier provider-isolated checks yielded 4/4 exact source matches on both Groq and Gemini. Those are observed synthetic runs, not a model reliability benchmark.
 
 **Never commit credentials, SQLite databases, local signing keys, virtual environments or backups.** Only synthetic source documents are sent to configured model providers.
 
@@ -247,7 +247,7 @@ The submission commit was checked again on 28 December 2026 (Python 3.12 and Nod
 | [`tests/`](tests/) | Backend, provider and isolated UI regressions |
 | [`SYSTEM_DESIGN.md`](SYSTEM_DESIGN.md) | Design decisions, architecture and schemas |
 | [`DEMO_GUIDE.md`](DEMO_GUIDE.md) | Reproduction guide and judge questions |
-| [`HACKATHON_NOTES.md`](HACKATHON_NOTES.md) | Development decisions, operator experiments and AI assistance log |
+| [`HACKATHON_NOTES.md`](HACKATHON_NOTES.md) | Design rationale, validation results and development log |
 
 ## Scope, limitations and next steps
 
@@ -262,13 +262,25 @@ TrustRelay is a functioning research prototype, not a production marketplace or 
 
 Keep the default server on loopback. Pause requests cancellation and prevents a subsequent publication after acceptance, but an already-in-flight model request may finish. A remote deployment would require operator authentication, HTTPS, secret management, isolated execution, and production security review; the diagnostic attack lab is not intended for public operation.
 
-## Ownership and AI assistance
+## Design decisions and development ownership
 
-**Devanshi Gupta — project design and submission owner.** I selected the problem, defined and approved the workflow, system architecture, feature priorities and visual direction, configured and tested the local prototype and live API providers on my Mac, and recorded the narrated demo.
+**Devanshi Gupta — project owner, product and system design.**
 
-ChatGPT assisted research and comparison of alternatives, implementation, testing, UI refinement and documentation. One concrete iteration illustrates the review process: Groq returned correct quote values but used quotation references instead of internal source IDs; Gemini also experienced a read timeout. The extraction schema was constrained to source markers, the Gemini read timeout was adjusted, and both providers were retested. Independent validation remained deterministic rather than delegating correctness to the model.
+I selected Problem 2 after weighing the three challenge statements for differentiation, feasibility, future scope and the ability to demonstrate a working solution. I set the project direction, defined the collaboration workflow and architecture, prioritized features, and tested the local prototype against the intended behavior.
 
-The [hackathon notes](HACKATHON_NOTES.md) record the implementation and operator experiments in more detail.
+The decisions that shaped TrustRelay:
+
+| Decision | Rationale |
+| :--- | :--- |
+| Build a scoped collaboration network, not another multi-agent chat interface. | The task must produce an accountable outcome, with clearly identifiable contributions and independently checkable evidence. Procurement supplies objective constraints for evaluating correctness. |
+| Separate model-assisted extraction from deterministic decision and audit rules. | A model response can be plausible but factually wrong. A signature establishes who produced a record; source verification establishes whether it is correct. |
+| Derive trust from verified work rather than peer ratings. | Identity and popularity alone are insufficient. Reputation needs evidence, independent validation and protection against duplicate credit. |
+| Prioritize Work Recall as the differentiator. | Trust must survive changing evidence. Invalidating only affected dependencies preserves unaffected work and prevents obsolete decisions from remaining authoritative. |
+| Make the prototype reliable and inspectable. | I chose a local-first demonstration with separate live providers, an offline path, visible execution provenance, and a clear workflow rather than adding an unfinished public marketplace. |
+
+I configured the live model providers privately, ran provider-specific checks and tested the task, safety scenarios and source-revision workflow on macOS. When extraction returned correct numbers under incorrect source IDs and another provider timed out, the corrective direction was to constrain identifiers and bound provider requests rather than relax verification. Both providers subsequently achieved 4/4 exact source matches on the synthetic health check.
+
+**Development method:** ChatGPT served as a research and coding copilot for comparing alternatives, implementing and refining the prototype, developing tests and improving documentation. I owned the product direction, architectural decisions, trade-offs, feature priorities, visual direction and final validation. The [design and validation journal](HACKATHON_NOTES.md) records the decisions and observed results in more detail.
 
 ---
 

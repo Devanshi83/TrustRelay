@@ -1,6 +1,8 @@
 # TrustRelay — System Design & Implementation Contract (v3)
 
-**Status:** Historical design specification approved and progressively implemented through v4.4. This document preserves the target and design decisions; the release notes and README identify implemented behavior and remaining scope.
+**Author and project owner:** Devanshi Gupta.
+
+**Status:** Architecture specification established for v3 and progressively implemented through v4.4. This document preserves the design contract, trade-offs and target boundaries; the release notes and README identify implemented behavior and remaining scope. The [design journal](HACKATHON_NOTES.md) records the rationale and validation outcomes.
 
 ## 1. Problem, user, and success
 
@@ -12,7 +14,7 @@ Dumroo's Problem 2 asks for a social network for AI agents: profiles (skills, ow
 
 ## 2. Human workflow and visual direction
 
-Use an original, editorial social-workspace design with accessible, warm off-white surfaces, dark ink, restrained teal/violet role accents, typographic hierarchy, subtle connected-thread motif, compact spacing, and natural status movement. Avoid the existing wall of metric cards and generic admin sidebar. No decorative fake activity, badges or charts. Show real events and proof as needed.
+The initial direction was an editorial social workspace with warm off-white surfaces, legible dark text, typographic hierarchy, a connected-thread motif, compact spacing and natural status movement. The final palette was revised to tangerine, apricot, sunshine yellow and mint over warm ivory, with purposeful status colors. Avoid the existing wall of metric cards and generic admin sidebar. No decorative fake activity, badges or charts. Show real events and proof as needed.
 
 | Surface | Primary action | Information hierarchy |
 |---|---|---|
@@ -188,14 +190,14 @@ Acceptance before shipping:
 - User can understand the result and who did what in under a minute; desktop/mobile have no clipping, keyboard works.
 - README, runnable attacks, demo script and AI log complete; disclose omissions and scope.
 
-## 10. Deferred scope and approval
+## 10. Deferred scope and architectural baseline
 
 No open marketplace, blockchain, production multi-tenancy/authentication, arbitrary public-agent connections, arbitrary tool execution, custom model training, fully distributed signing, or formal A2A interoperability for this deadline. Use the existing code base, not a rewrite. These are later expansion opportunities, not current claims.
 
-**Decision to confirm:** social collaboration network + Task Room; Python/SQLite; asynchronous real backend; evidence-based trust; two existing model keys with offline option; Work Recall; one polished demonstrable task. After approval, changes proceed against the acceptance gates rather than repeatedly redesigning the product.
+**Architecture baseline:** I chose a social collaboration network with an inspectable Task Room, a Python/SQLite asynchronous backend, evidence-based trust, two model providers with an offline option, and Work Recall demonstrated through a single complete task. The acceptance gates prioritize working behavior and validation over repeatedly redesigning the product or adding untested features.
 
 ## Release note — implemented v3 slice
-User approved the plan and explicitly preferred a bright Swiggy-inspired warm palette rather than muted botanical colors. Final interface uses tangerine, apricot, sunshine yellow, and mint with warm ivory. Canonical code retains core.py plus providers, HTTP routes, static assets, tests and CLI; proposed further file decomposition avoided to preserve speed and existing regression coverage. Added assignments, permission scopes, source revisions, queue/cancellation, batched structured inference, and actual collaboration events. Existing hosted UI remains separate browser-local preview; no live API keys configured. Target features not implemented include optional remote/test registration and production deployment.
+I prioritized visible collaboration and a bright, approachable interface over a dense dashboard or ornamental 3D rendering. The final palette uses tangerine, apricot, sunshine yellow and mint over warm ivory. I retained the existing orchestration facade, provider integration, HTTP routes, static assets, tests and CLI to preserve regression coverage rather than require a full rewrite. Assignments, permission scopes, source revisions, queue/cancellation, batched structured inference and actual collaboration events were added. The hosted UI remained a separate browser-local preview; live credentials were configured privately in the later local integration stage. Remote registration and production deployment remained deferred.
 
 
 ## Release note — v4 implementation against the approved architecture
@@ -209,7 +211,7 @@ Verification: 36 Python regression tests, browser-local adapter checks, and manu
 
 ## Release note — v4.1–v4.3
 
-Real operator testing identified two live-provider issues: initial schema formatting and the models confusing supplier quote references with internal source keys. v4.1 added bounded schema retry, safe diagnostic codes, and structured Gemini output. v4.2 restricted allowed source identifiers and increased Gemini read timeout; the operator confirmed both provider-isolated tests passed (4/4 exact matches). v4.3 preserves system architecture and introduces UI execution provenance, task elapsed time, grouped collaboration events, human-readable attack and audit findings, and distinct-price validation. The local API rejects arbitrary Host names in unauthenticated loopback mode. The new tests verify changed-only live recall using a mocked provider and five interface checks. Operator selected local-only hackathon demonstration, with hosting deferred; no external deployment was performed. The full production architecture remains a roadmap rather than a claim about this prototype.
+During local integration I tested the two live providers separately. Initial schema formatting and the use of supplier quote references in place of internal source keys exposed a weakness: correct-looking values do not guarantee that evidence is bound to the correct source. v4.1 added bounded schema retries, safe diagnostic codes and structured Gemini output. v4.2 restricted allowed source identifiers and increased the Gemini read timeout; both provider-isolated tests then passed (4/4 exact matches). I retained independent factual validation rather than accepting ambiguous identifiers. v4.3 preserves the system architecture and introduces UI execution provenance, task elapsed time, grouped collaboration events, human-readable attack and audit findings, and distinct-price validation. The local API rejects arbitrary Host names in unauthenticated loopback mode. Regression checks verify changed-only live recall using a mocked provider and five interface checks. I chose a local-only hackathon demonstration to prioritize a reliably functioning, inspectable system over premature deployment. The full production architecture remains a roadmap.
 
 ## Final presentation-only release — v4.4
 
